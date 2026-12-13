@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            background: var(--main-bg);
+            color: var(--main-text);
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        #sidebar {
+            width: clamp(220px, 25vw, 300px);
+            background: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            border-right: 1px solid #ccc;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+
+        #sidebar h2 {
+            margin-top: 0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .stat-block {
+            margin-bottom: 20px;
+            font-size: clamp(18px, 2.5vw, 30px);
+            line-height: 1.5;
+        }
+
+        .stat-block:nth-of-type(2) {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+            flex-direction: column;
+        }
+
+        #main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 40px;
+            background: var(--main-bg);
+        }
+
+        #scramble {
+            font-size: clamp(18px, 3vw, 32px);
+            margin-bottom: 40px;
+            font-weight: bold;
+            text-align: center;
+            max-width: 800px;
+        }
+
+        #timer {
+            font-size: clamp(60px, 12vw, 140px);
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        #moves {
+            font-size: 40px;
+            margin-top: 20px;
+            color: #444;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--history-text);
+            border-right: 1px solid var(--history-text);
+            padding: 2px 4px;
+        }
+
+        #table-container {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            background: var(--history-bg);
+            font-size: 16px;
+        }
+
+        #historyList {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        #historyList,
+        #historyList th,
+        #historyList td {
+            font-size: clamp(12px, 1.2vw, 16px);
+            color: var(--history-text) !important;
+        }
+
+        :root {
+            --sidebar-bg: #ffffff;
+            --sidebar-text: #000000;
+
+            --main-bg: #ffffff;
+            --main-text: #000000;
+
+            --history-bg: #000000;
+            --history-text: #ffffff;
+
+            --sidebar-position: left; 
+        }
+
+        #layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        #layout.left {
+            flex-direction: row;
+        }
+
+        #layout.right {
+            flex-direction: row-reverse;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #fff;
+            color: #000;
+            padding: 20px;
+            width: 300px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="layout">
+        <div id="sidebar">
+
+            <div class="stat-block">
+                <strong>Stats:</strong><br>
+                Time: <span id="lastSolve">—</span><br>
+                ao5: <span id="ao5">—</span><br>
+                ao12: <span id="ao12">—</span><br>
+                Solves: <span id="solveCount">—</span><br>
+            </div>
+            <div class="stat-block">
+                <strong>History:</strong>
+                <div id="table-container">
+                    <table id="historyList">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>time</th>
+                                <th>ao5</th>
+                                <th>ao12</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <button id="openCustomizer" style="
+                margin-top: 20px;
+                width: 100%;
+                padding: 10px;
+                font-size: 16px;
+                cursor: pointer;">
+                Customize
+            </button>
+        </div>
+
+        <div id="main">
+            <button id="resetBtn" style="
+                padding: 10px 20px;
+                font-size: 16px;
+                margin-bottom: 20px;
+                cursor: pointer;
+                background-color: #ffffff;
+                border: 2px solid;
+                border-radius: 6px;">
+                Reset Solve
+            </button>
+
+            <div id="scramble">Scramble will go here</div>
+            <div id="timer">0.00</div>
+            <div id="moves"></div>
+        </div>
+    </div>
+    <div id="customizerModal" class="modal">
+        <div class="modal-content">
+            <h2>Customize UI</h2>
+
+            <label>Main Background</label>
+            <input type="color" id="mainBgPicker">
+
+            <label>Main Text</label>
+            <input type="color" id="mainTextPicker">
+
+            <label>Sidebar Background</label>
+            <input type="color" id="sidebarBgPicker">
+
+            <label>Sidebar Text</label>
+            <input type="color" id="sidebarTextPicker">
+
+            <label>Sidebar Position</label>
+            <select id="sidebarPosition">
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+            </select>
+
+            <label>Theme Presets</label>
+            <select id="themePreset">
+                <option value="default">Default</option>
+                <option value="dark">Dark</option>
+                <option value="cstimer">Blue</option>
+                <option value="highcontrast">High Contrast</option>
+            </select>
+
+            <button id="saveCustomizer">Save</button>
+        </div>
+    </div>
+    <script>
+        const mainBgPicker = document.getElementById("mainBgPicker");
+        const mainTextPicker = document.getElementById("mainTextPicker");
+        const sidebarBgPicker = document.getElementById("sidebarBgPicker");
+        const sidebarTextPicker = document.getElementById("sidebarTextPicker");
+        const sidebarPosition = document.getElementById("sidebarPosition");
+        const themePreset = document.getElementById("themePreset");
+        const modal = document.getElementById("customizerModal");
+        console.log("JS LOADED");
+
+        // --- TIMER STREAM ---
+        var lastTimerValue = null;
+
+        var timerSource = new EventSource("/timer");
+        timerSource.onmessage = function(event) {
+            const t = parseFloat(event.data);
+            document.getElementById("timer").innerText = t.toFixed(2);
+
+            lastTimerValue = t;
+        };
+
+
+        // --- SCRAMBLE STATE ---
+        var scrambleMoves = [];
+        var scrambleStatuses = [];
+        var scrambleDiv = document.getElementById("scramble");
+
+        // NEW RENDER FUNCTION USING move_statuses
+        function renderScramble(moves, statuses) {
+            scrambleDiv.innerHTML = "";
+
+            for (let i = 0; i < moves.length; i++) {
+                let span = document.createElement("span");
+                span.innerText = moves[i] + " ";
+
+                let s = statuses[i] || "pending";
+
+                if (s === "correct") {
+                    span.style.color = "green";
+                } else if (s === "wrong") {
+                    span.style.color = "red";
+                } else {
+                    span.style.setProperty("color", "var(--main-text)");
+                }
+
+                scrambleDiv.appendChild(span);
+            }
+        }
+
+        // --- SCRAMBLE STREAM (initial scramble text only) ---
+        var scrambleSource = new EventSource("/scramble");
+        scrambleSource.onmessage = function(event) {
+            scrambleMoves = event.data.split(" ");
+        };
+
+        // --- MOVE + SCRAMBLE PROGRESS STREAM ---
+        var source = new EventSource("/stream");
+        source.onmessage = function(event) {
+            let data = JSON.parse(event.data);
+
+            if (data.solve_just_finished) {
+                updateStats();
+            }
+
+            // update scramble list
+            if (data.scramble_moves.length > 0) {
+                scrambleMoves = data.scramble_moves;
+            }
+
+            // update statuses
+            scrambleStatuses = data.move_statuses || [];
+
+            // render full scramble with colors
+            renderScramble(scrambleMoves, scrambleStatuses);
+        };
+
+            document.getElementById("resetBtn").onclick = function() {
+            fetch("/reset", { method: "POST" })
+                .then(() => {
+                    console.log("Session reset");
+
+                    // Clear UI immediately
+                    document.getElementById("timer").innerText = "0.00";
+                    document.getElementById("latestMove").innerText = "—";
+
+                    // Scramble will auto-update via SSE
+                });
+        };
+
+        function computeAverage(times, count) {
+            if (times.length < count) return "—";
+
+            // take the most recent `count` solves (array is already DESC)
+            let slice = times.slice(0, count);
+
+            let sorted = [...slice].sort((a, b) => a - b);
+
+            // Drop best and worst
+            sorted = sorted.slice(1, sorted.length - 1);
+
+            let avg = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+            return avg.toFixed(2);
+        }
+
+
+        function updateStats() {
+            fetch("/solves")
+                .then(res => res.json())
+                .then(data => {
+                    const solves = data.solves;
+
+                    // Extract times only
+                    const times = solves.map(s => s[1]); // s[1] = time column
+
+                    // Update UI
+                    document.getElementById("solveCount").innerText = solves.length;
+
+                    if (solves.length > 0) {
+                        document.getElementById("lastSolve").innerText =
+                            solves[0][1].toFixed(2);   // newest solve
+                    } else {
+                        document.getElementById("lastSolve").innerText = "—";
+                    }
+
+                    document.getElementById("ao5").innerText = computeAverage(times, 5);
+                    document.getElementById("ao12").innerText = computeAverage(times, 12);
+
+                    const historyBody = document.getElementById("historyBody");
+                    historyBody.innerHTML = "";
+
+                    solves.forEach((s, i) => {
+                        const time = s[1];
+                        const ao5 = s[4];
+                        const ao12 = s[5];
+
+                        const solveNumber = solves.length - i;
+
+                        const row = document.createElement("tr");
+
+                        row.innerHTML = `
+                            <td>${solveNumber}</td>
+                            <td>${time.toFixed(2)}</td>
+                            <td>${ao5 ? ao5.toFixed(2) : "—"}</td>
+                            <td>${ao12 ? ao12.toFixed(2) : "—"}</td>
+                        `;
+
+                        historyBody.appendChild(row);
+                    });
+                });
+        }
+
+        mainBgPicker.oninput = e =>
+            document.documentElement.style.setProperty("--main-bg", e.target.value);
+
+        mainTextPicker.oninput = e =>
+            document.documentElement.style.setProperty("--main-text", e.target.value);
+
+        sidebarBgPicker.oninput = e =>
+            document.documentElement.style.setProperty("--sidebar-bg", e.target.value);
+
+        sidebarTextPicker.oninput = e =>
+            document.documentElement.style.setProperty("--sidebar-text", e.target.value);
+
+        sidebarPosition.onchange = e => {
+            const layout = document.getElementById("layout");
+            layout.classList.remove("left", "right");
+            layout.classList.add(e.target.value);
+        };
+
+        document.getElementById("openCustomizer").onclick = () => {
+            modal.style.display = "flex";
+        };
+
+        window.onclick = e => {
+            if (e.target === modal) modal.style.display = "none";
+        };
+
+        function syncPickersFromCSS() {
+            const cs = getComputedStyle(document.documentElement);
+
+            mainBgPicker.value = rgbToHex(cs.getPropertyValue("--main-bg").trim());
+            mainTextPicker.value = rgbToHex(cs.getPropertyValue("--main-text").trim());
+            sidebarBgPicker.value = rgbToHex(cs.getPropertyValue("--sidebar-bg").trim());
+            sidebarTextPicker.value = rgbToHex(cs.getPropertyValue("--sidebar-text").trim());
+        }
+
+        function rgbToHex(value) {
+            if (value.startsWith("#")) return value;
+
+            const m = value.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+            if (!m) return "#000000";
+
+            const r = parseInt(m[1]).toString(16).padStart(2, "0");
+            const g = parseInt(m[2]).toString(16).padStart(2, "0");
+            const b = parseInt(m[3]).toString(16).padStart(2, "0");
+
+            return "#" + r + g + b;
+        }
+
+        themePreset.onchange = e => {
+            const theme = e.target.value;
+
+            if (theme === "default") {
+                document.documentElement.style.setProperty("--main-bg", "#ffffff");
+                document.documentElement.style.setProperty("--main-text", "#000000");
+                document.documentElement.style.setProperty("--sidebar-bg", "#ffffff");
+                document.documentElement.style.setProperty("--sidebar-text", "#000000");
+                syncPickersFromCSS();
+            }
+
+            if (theme === "dark") {
+                document.documentElement.style.setProperty("--main-bg", "#111");
+                document.documentElement.style.setProperty("--main-text", "#eee");
+                document.documentElement.style.setProperty("--sidebar-bg", "#222");
+                document.documentElement.style.setProperty("--sidebar-text", "#fff");
+                syncPickersFromCSS();
+            }
+
+            if (theme === "cstimer") {
+                document.documentElement.style.setProperty("--main-bg", "#023");
+                document.documentElement.style.setProperty("--main-text", "#ffffff");
+                document.documentElement.style.setProperty("--sidebar-bg", "#0d47a1");
+                document.documentElement.style.setProperty("--sidebar-text", "#ffffff");
+                syncPickersFromCSS();
+            }
+
+            if (theme === "highcontrast") {
+                document.documentElement.style.setProperty("--main-bg", "#000");
+                document.documentElement.style.setProperty("--main-text", "#fff");
+                document.documentElement.style.setProperty("--sidebar-bg", "#000");
+                document.documentElement.style.setProperty("--sidebar-text", "#0f0");
+                syncPickersFromCSS();
+            }
+        };
+
+        function applyTheme(theme) {
+            document.documentElement.style.setProperty("--main-bg", theme.mainBg);
+            document.documentElement.style.setProperty("--main-text", theme.mainText);
+            document.documentElement.style.setProperty("--sidebar-bg", theme.sidebarBg);
+            document.documentElement.style.setProperty("--sidebar-text", theme.sidebarText);
+
+            if (theme.sidebarPosition) {
+                const layout = document.getElementById("layout");
+                layout.classList.remove("left", "right");
+                layout.classList.add(theme.sidebarPosition);
+                sidebarPosition.value = theme.sidebarPosition;
+            }
+        }
+
+        document.getElementById("saveCustomizer").onclick = () => {
+            const theme = {
+                mainBg: getComputedStyle(document.documentElement).getPropertyValue("--main-bg").trim(),
+                mainText: getComputedStyle(document.documentElement).getPropertyValue("--main-text").trim(),
+                sidebarBg: getComputedStyle(document.documentElement).getPropertyValue("--sidebar-bg").trim(),
+                sidebarText: getComputedStyle(document.documentElement).getPropertyValue("--sidebar-text").trim(),
+                sidebarPosition: sidebarPosition.value
+            };
+
+            localStorage.setItem("customTheme", JSON.stringify(theme));
+
+            modal.style.display = "none";
+        };
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const saved = localStorage.getItem("customTheme");
+            if (saved) {
+                applyTheme(JSON.parse(saved));
+            }
+
+            updateStats();
+        });
+
+    </script>
+
+</body>
+</html>
